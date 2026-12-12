@@ -205,7 +205,7 @@
   <main>
     <h1>第11回日本臨床作業療法学会</h1>
 
-<p class="subtitle">
+<p class="subtitle" id="formSubtitle">
   プレセミナー 参加申込
 </p>
 
@@ -225,10 +225,11 @@
     参加希望のプレセミナーを選択してください（複数選択可）。
   </p>
 
-  <p>
-    定員はありません。申込締切は各セミナーの開始時刻です。
-    視聴URLは申込後の確認メールで順次ご案内します。
+  <p id="registrationGuide">
+    ライブ参加申込は12月12日（土）20:00（日本時間）に全回一括で締め切ります。
+    ライブ視聴URLは申込後の確認メールでご案内します。
   </p>
+  <p>各回のオンデマンド視聴URLは、配信の準備が整い次第、その回にお申し込みいただいた方へ、ライブ視聴の有無にかかわらずメールでご案内します。</p>
 
   <p>
     追加申込の場合は、
@@ -487,11 +488,26 @@
     function render(data) {
       page = data;
 
-      const open = data.registrationEnabled;
+      const open = data.registrationEnabled && data.events.some(event => event.available);
+      const onDemand = data.registrationMode === 'onDemand';
+      const closed = data.registrationMode === 'closed' || data.registrationClosed ||
+        (!open && data.events.length > 0 && data.events.every(event => event.status === '受付終了'));
+
+      $('formSubtitle').textContent = onDemand
+        ? 'プレセミナー オンデマンド視聴申込'
+        : 'プレセミナー 参加申込';
+
+      if (onDemand) {
+        $('registrationGuide').textContent =
+          'ライブ参加申込は終了しました。視聴を希望する回を選んで、オンデマンド配信にお申し込みください。';
+      } else if (closed) {
+        $('registrationGuide').textContent =
+          '①〜③のライブ参加申込は、12月12日（土）20:00（日本時間）に終了しました。';
+      }
 
       $('statusNotice').textContent = open
-        ? '参加希望のプレセミナーを選んでお申し込みください。'
-        : '現在は申込受付の準備中、または受付停止中です。';
+        ? (onDemand ? 'オンデマンド視聴を受け付けています。' : '参加希望のプレセミナーを選んでお申し込みください。')
+        : (closed ? '現在は申込を受け付けていません。' : '現在は申込受付の準備中、または受付停止中です。');
 
       $('statusNotice').className = open
         ? 'notice'
@@ -550,8 +566,8 @@
         addText(
           card,
           'detail',
-          '申込締切：' + event.deadline +
-          '｜' + event.status
+          onDemand ? (event.available ? 'オンデマンド視聴申込 受付中' : 'オンデマンド視聴申込 受付停止中')
+            : 'ライブ申込締切：' + event.deadline + '｜' + event.status
         );
 
         $('events').appendChild(card);
@@ -594,7 +610,9 @@
           return;
         }
 
+        const onDemand = page.registrationMode === 'onDemand';
         const data = {
+          registrationMode: onDemand ? 'onDemand' : 'live',
           name: $('name').value.trim(),
           affiliation: $('affiliation').value.trim(),
           email: $('email').value.trim(),
@@ -606,11 +624,12 @@
 
         const summary = page.events
           .filter(item => selectedIds.includes(item.id))
-          .map(item => item.name + '｜' + item.start)
+          .map(item => onDemand ? item.name + '｜' + item.title : item.name + '｜' + item.start)
           .join('\n');
 
         const confirmed = window.confirm(
-          '以下の内容で申し込みますか？\n\n' +
+          (onDemand ? '以下の内容でオンデマンド視聴に申し込みますか？\n\n'
+            : '以下の内容で申し込みますか？\n\n') +
           '氏名：' + data.name + '\n' +
           'メール：' + data.email + '\n\n' +
           summary
@@ -655,7 +674,9 @@
             $('message').textContent =
               '申込が完了しました。\n\n' +
               summary +
-              '\n視聴URLを記載した確認メールは順次送信します。' +
+              (onDemand
+                ? '\n受付メールを順次送信します。視聴URLは各回の配信準備が整い次第、別途メールでご案内します。'
+                : '\nライブ視聴URLを記載した確認メールは順次送信します。') +
               '\n届かない場合は迷惑メールフォルダもご確認ください。' +
               '\n申込が集中した場合、送信に時間がかかることがあります。';
 
